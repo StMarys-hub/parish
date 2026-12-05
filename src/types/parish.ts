@@ -119,6 +119,7 @@ export interface WeeklyBulletin {
   published_at?: string | null;
   scheduled_publish_at?: string | null;
   push_sent_at?: string | null;
+  whatsapp_shared_at?: string | null;
   updated_at: string;
 }
 
@@ -179,6 +180,7 @@ export type AuditAction =
   | 'DELETE'
   | 'PUBLISH'
   | 'PUSH_DISPATCH'
+  | 'WHATSAPP_SHARED'
   | 'USER_INVITE'
   | 'ROLE_CHANGE'
   | 'USER_DEACTIVATE'
@@ -333,6 +335,7 @@ export interface SpecialAnnouncement {
   status: 'published' | 'archived';
   published_at: string;
   scheduled_publish_at?: string | null;
+  whatsapp_shared_at?: string | null;
   created_at?: string;
   updated_at: string;
 }

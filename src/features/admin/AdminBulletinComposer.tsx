@@ -12,6 +12,7 @@ import {
   FileUp,
   HelpCircle,
   Link as LinkIcon,
+  MessageCircle,
   Plus,
   Save,
   Send,
@@ -23,10 +24,13 @@ import { FormattedTextarea } from '../../components/FormattedTextarea';
 import { HelpGuideModal } from '../../components/HelpGuideModal';
 import { PrioritySelector } from '../../components/PrioritySelector';
 import { TITLE_COLOR_TEXT_CLASSES, TitleColorPicker } from '../../components/TitleColorPicker';
+import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
 import { BulletinView } from '../bulletin/BulletinView';
 import { parseRawBulletin } from '../../lib/bulletinParser';
 import { sanitizeActionUrl, sanitizePlainText } from '../../lib/sanitize';
 import { cleanAnnouncementTitle, cleanDescriptionText } from '../../lib/textFormat';
+import { formatWeeklyBulletinForWhatsApp } from '../../lib/whatsappFormat';
+import { getLocalWhatsAppSharedAt } from '../../services/whatsappShareService';
 import {
   getActivePushSubscriberCount,
   publishBulletinAndNotify,
@@ -142,6 +146,18 @@ export function AdminBulletinComposer({
   const [helpOpen, setHelpOpen] = useState(false);
   const [copiedHelp, setCopiedHelp] = useState(false);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [whatsAppModalOpen, setWhatsAppModalOpen] = useState(false);
+  const [isPublishedLive, setIsPublishedLive] = useState<boolean>(
+    () =>
+      initialBulletin.status === 'published' &&
+      (!initialBulletin.scheduled_publish_at ||
+        Date.parse(initialBulletin.scheduled_publish_at) <= Date.now())
+  );
+  const [whatsAppSharedAt, setWhatsAppSharedAt] = useState<string | null>(
+    () =>
+      initialBulletin.whatsapp_shared_at ??
+      (initialBulletin.id ? getLocalWhatsAppSharedAt('weekly_bulletin', initialBulletin.id) : null)
+  );
   const [scheduledPublishLocal, setScheduledPublishLocal] = useState('');
   const [subscriberCount, setSubscriberCount] = useState<number>(0);
   const [sendPush, setSendPush] = useState(true);
@@ -155,6 +171,8 @@ export function AdminBulletinComposer({
     const parsed = parseRawBulletin(rawPaste);
     if (parsed.weekStart && parsed.weekStart !== weekStart) {
       setBulletinId(undefined);
+      setWhatsAppSharedAt(null);
+      setIsPublishedLive(false);
     }
     if (parsed.weekStart) setWeekStart(parsed.weekStart);
     if (parsed.weekEnd) setWeekEnd(parsed.weekEnd);
@@ -476,6 +494,7 @@ export function AdminBulletinComposer({
 
       if (isFutureSchedule && scheduledDate) {
         await upsertWeeklyBulletin(buildPayload('published', scheduledDate.toISOString()));
+        setIsPublishedLive(false);
         setPublishModalOpen(false);
         setStatusBanner({
           type: 'ok',
@@ -517,6 +536,8 @@ export function AdminBulletinComposer({
           text: 'Bulletin published silently (without push notification).',
         });
       }
+      setIsPublishedLive(true);
+      setWhatsAppModalOpen(true);
       onSaved();
     } catch (err) {
       setStatusBanner({
@@ -584,6 +605,16 @@ export function AdminBulletinComposer({
             <Save className="h-3.5 w-3.5" />
             Save Draft
           </button>
+          {bulletinId && isPublishedLive && (
+              <button
+                type="button"
+                onClick={() => setWhatsAppModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                {whatsAppSharedAt ? 'WhatsApp Shared ✓' : 'Share to WhatsApp'}
+              </button>
+            )}
           <button
             type="button"
             onClick={openPublishConfirm}
@@ -1376,6 +1407,46 @@ export function AdminBulletinComposer({
           </button>
         </div>
       </HelpGuideModal>
+
+      {bulletinId && (
+        <WhatsAppShareModal
+          open={whatsAppModalOpen}
+          onClose={() => setWhatsAppModalOpen(false)}
+          targetType="weekly_bulletin"
+          recordId={bulletinId}
+          itemTitle={title}
+          initialMessage={formatWeeklyBulletinForWhatsApp({
+            title,
+            week_start: weekStart,
+            week_end: weekEnd,
+            greeting,
+            intro_text: initialBulletin.intro_text ?? null,
+            daily_schedule: dailySchedule,
+            announcements,
+            collection_summary: collectionAmount.trim()
+              ? {
+                  label: collectionLabel.trim() || 'Sunday Collection',
+                  amountDisplay: collectionAmount.trim(),
+                  notes: initialBulletin.collection_summary?.notes ?? null,
+                }
+              : null,
+            sign_off: initialBulletin.sign_off,
+          })}
+          flyers={announcements.flatMap((card) =>
+            (card.actions ?? [])
+              .filter((act) => act.kind === 'flyer' && Boolean(act.url))
+              .map((act) => ({
+                label: act.label?.trim() || `${card.title} Flyer`,
+                url: act.url,
+              }))
+          )}
+          sharedAt={whatsAppSharedAt}
+          onMarkedShared={(iso) => {
+            setWhatsAppSharedAt(iso);
+            onSaved();
+          }}
+        />
+      )}
     </div>
   );
 }

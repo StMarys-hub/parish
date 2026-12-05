@@ -9,6 +9,7 @@ const ACTION_BADGE_COLORS: Record<AuditAction, string> = {
   DELETE: 'bg-rose-50 text-rose-800 border-rose-200',
   PUBLISH: 'bg-parish-navy/10 text-parish-navy border-parish-navy/20',
   PUSH_DISPATCH: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  WHATSAPP_SHARED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   USER_INVITE: 'bg-sky-50 text-sky-800 border-sky-200',
   ROLE_CHANGE: 'bg-purple-50 text-purple-800 border-purple-200',
   USER_DEACTIVATE: 'bg-amber-50 text-amber-900 border-amber-200',

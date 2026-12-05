@@ -137,6 +137,7 @@ function mapNoticeRow(raw: Record<string, unknown>): SpecialAnnouncement {
     status: (raw.status as 'published' | 'archived') ?? 'published',
     published_at: String(raw.published_at ?? raw.created_at ?? new Date().toISOString()),
     scheduled_publish_at: (raw.scheduled_publish_at as string | null | undefined) ?? null,
+    whatsapp_shared_at: (raw.whatsapp_shared_at as string | null | undefined) ?? null,
     created_at: String(raw.created_at ?? raw.published_at ?? new Date().toISOString()),
     updated_at: String(raw.updated_at ?? raw.created_at ?? new Date().toISOString()),
   };

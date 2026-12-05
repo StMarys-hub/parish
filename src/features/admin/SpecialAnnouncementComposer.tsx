@@ -8,6 +8,7 @@ import {
   FileUp,
   HelpCircle,
   Megaphone,
+  MessageCircle,
   Pencil,
   Pin,
   PinOff,
@@ -22,9 +23,12 @@ import { PrioritySelector } from '../../components/PrioritySelector';
 import { SpecialNoticeBody } from '../../components/SpecialNoticeBody';
 import { TITLE_COLOR_TEXT_CLASSES, TitleColorPicker } from '../../components/TitleColorPicker';
 import { UnreadDotBadge } from '../../components/UnreadDotBadge';
+import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
 import { parseVicarMessage } from '../../lib/vicarMessageParser';
 import { sanitizeActionUrl, sanitizePlainText } from '../../lib/sanitize';
 import { cleanAnnouncementTitle, stripFormattingMarkers } from '../../lib/textFormat';
+import { formatSpecialNoticeForWhatsApp } from '../../lib/whatsappFormat';
+import { getLocalWhatsAppSharedAt } from '../../services/whatsappShareService';
 import {
   deleteSpecialAnnouncement,
   fetchAllSpecialAnnouncementsForAdmin,
@@ -184,6 +188,7 @@ export function SpecialAnnouncementComposer({
 
   const [previewExpanded, setPreviewExpanded] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [whatsAppTarget, setWhatsAppTarget] = useState<SpecialAnnouncement | null>(null);
 
   const [existing, setExisting] = useState<SpecialAnnouncement[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -449,6 +454,9 @@ export function SpecialAnnouncementComposer({
         type: 'ok',
         text: successText,
       });
+      if (isNewPublish && !isFutureSchedule) {
+        setWhatsAppTarget(saved);
+      }
       resetForm();
       await loadExisting();
       onChanged();
@@ -1007,6 +1015,14 @@ export function SpecialAnnouncementComposer({
                           <Pin className="h-3 w-3 fill-current" aria-hidden="true" />
                         </span>
                       )}
+                      {Boolean(
+                        item.whatsapp_shared_at ||
+                          getLocalWhatsAppSharedAt('special_notice', item.id)
+                      ) && (
+                        <span className="whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          WhatsApp Shared
+                        </span>
+                      )}
                     </div>
                     <span className="whitespace-nowrap text-[11px] font-medium text-[#526071]">
                       {dateDisplay}
@@ -1027,6 +1043,16 @@ export function SpecialAnnouncementComposer({
                   {/* Clean Action Toolbar */}
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E2DA]/80 pt-2">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {item.status === 'published' && !isFutureScheduled && (
+                        <button
+                          type="button"
+                          onClick={() => setWhatsAppTarget(item)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          WhatsApp
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleTogglePin(item)}
@@ -1147,6 +1173,33 @@ export function SpecialAnnouncementComposer({
           ))}
         </div>
       </HelpGuideModal>
+
+      {whatsAppTarget && (
+        <WhatsAppShareModal
+          open={Boolean(whatsAppTarget)}
+          onClose={() => setWhatsAppTarget(null)}
+          targetType="special_notice"
+          recordId={whatsAppTarget.id}
+          itemTitle={whatsAppTarget.title}
+          initialMessage={formatSpecialNoticeForWhatsApp(whatsAppTarget)}
+          flyerUrl={whatsAppTarget.flyer_url}
+          sharedAt={
+            whatsAppTarget.whatsapp_shared_at ??
+            getLocalWhatsAppSharedAt('special_notice', whatsAppTarget.id)
+          }
+          onMarkedShared={(iso) => {
+            const targetId = whatsAppTarget.id;
+            setExisting((prev) =>
+              prev.map((row) =>
+                row.id === targetId ? { ...row, whatsapp_shared_at: iso } : row
+              )
+            );
+            setWhatsAppTarget((prev) =>
+              prev && prev.id === targetId ? { ...prev, whatsapp_shared_at: iso } : prev
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

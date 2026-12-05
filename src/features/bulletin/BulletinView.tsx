@@ -122,6 +122,60 @@ export function BulletinView({
   const [reactions, setReactions] = useState<ReactionMap>({});
   const { isUnread, markRead, markManyRead, resetAllRead } = useReadAnnouncements();
 
+  // Deep-link landing for WhatsApp / Push links: ?week=YYYY-MM-DD or ?notice=<id>
+  useEffect(() => {
+    if (isPreview || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const weekParam = params.get('week')?.trim();
+    const noticeParam = params.get('notice')?.trim();
+    if (!weekParam && !noticeParam) return;
+
+    let handled = false;
+
+    if (noticeParam && (specialAnnouncements.length > 0 || !isLoading)) {
+      const match = specialAnnouncements.find((n) => n.id === noticeParam);
+      if (match) {
+        setActiveSearchHit({
+          id: `deep-special-${match.id}`,
+          kind: 'special',
+          title: match.title,
+          snippet: match.summary_preview || match.description,
+          badge: match.category_badge || 'Shared Notice',
+          specialId: match.id,
+        });
+        handled = true;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      } else if (!isLoading) {
+        handled = true;
+      }
+    } else if (weekParam && (bulletins.length > 0 || !isLoading)) {
+      const idx = bulletins.findIndex((b) => b.week_start === weekParam);
+      if (idx >= 0) {
+        setSelectedWeekIndex(idx);
+        setSelectedCategory('All');
+        setWeeklyExpanded(true);
+        handled = true;
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById('weekly-announcements-section')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      } else if (!isLoading) {
+        handled = true;
+      }
+    }
+
+    if (handled) {
+      params.delete('week');
+      params.delete('notice');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, [bulletins, specialAnnouncements, isPreview, isLoading]);
+
   useEffect(() => {
     if (!PHASE_FLAGS.reactions) return;
     let cancelled = false;
