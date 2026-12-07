@@ -54,6 +54,12 @@ async function run() {
   await mobileNav.getByRole('button', { name: 'Schedules', exact: true }).click();
   await page.getByText(/Parish Schedules|Holy Qurbana/i).first().waitFor({ timeout: 5000 });
 
+  // Navigate to Apps Hub tab and verify integrated St. Mary's companion apps
+  await mobileNav.getByRole('button', { name: 'Apps', exact: true }).click();
+  await page.getByRole('heading', { name: /St\. Mary's Apps Hub/i }).waitFor({ timeout: 5000 });
+  await page.getByRole('link', { name: /Open Ephphatha/i }).waitFor({ timeout: 5000 });
+  await page.getByRole('link', { name: /Open St\. Mary's Carol/i }).waitFor({ timeout: 5000 });
+
   // Navigate to Parish tab and verify all 3 segments
   await mobileNav.getByRole('button', { name: 'Parish', exact: true }).click();
   await page.getByRole('tab', { name: 'Church Info', exact: true }).waitFor({ timeout: 5000 });

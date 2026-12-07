@@ -5,6 +5,7 @@ import { HelpGuideModal } from './HelpGuideModal';
 export type HelpTopicId =
   | 'parishioner_bulletin'
   | 'parishioner_schedules'
+  | 'parishioner_apps'
   | 'parishioner_about'
   | 'parishioner_reimbursements'
   | 'admin_composer'
@@ -91,6 +92,29 @@ export const ROLE_HELP_CONTENT: Record<HelpTopicId, HelpTopicContent> = {
           'Schedules are cached automatically on your phone so you can check Mass times even with weak signal inside the church.',
       },
     ],
+  },
+  parishioner_apps: {
+    title: "St. Mary's Apps Hub Guide",
+    subtitle: 'Access official companion apps for St. Mary’s Syro-Malabar Parish.',
+    audience: 'Parishioner',
+    bullets: [
+      {
+        label: 'Open App vs. Quick Preview',
+        detail:
+          'Tap Open to launch a companion app (such as Ephphatha or Christmas Carol) in its full standalone experience with offline caching, reading streaks, and GPS routes. Tap Preview for a quick look without leaving the Parish app.',
+      },
+      {
+        label: 'Seasonal & Year-Round Apps',
+        detail:
+          'Year-round apps like Ephphatha (English & Malayalam Bible in a Year) are always available, while seasonal apps like Christmas Carol are automatically highlighted when in season.',
+      },
+      {
+        label: 'Share with Family & Friends',
+        detail:
+          'Tap Share on any app card to forward its direct link via WhatsApp, Messages, or copy it to your clipboard.',
+      },
+    ],
+    tip: 'You can also share the direct hub link (#/apps) and new St. Mary’s apps will appear here automatically.',
   },
   parishioner_about: {
     title: 'Parish Directory, Services & Settings',

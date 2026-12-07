@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ExternalLink, Globe, Loader2, RefreshCw, WifiOff, X } from 'lucide-react';
 import { sanitizeActionUrl } from '../lib/sanitize';
 
-const ALLOWED_EMBED_HOSTS = new Set(['stmarysyroclt.org', 'www.stmarysyroclt.org']);
+const ALLOWED_EMBED_HOSTS = new Set([
+  'stmarysyroclt.org',
+  'www.stmarysyroclt.org',
+  'stmarys-hub.github.io',
+]);
 
 interface InAppWebViewerModalProps {
   isOpen: boolean;
@@ -157,7 +161,8 @@ export function InAppWebViewerModal({
         ) : !isAllowedEmbedHost ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="max-w-xs text-xs text-parish-muted">
-              For your security, external sites outside stmarysyroclt.org open in your browser.
+              For your security, external sites outside official St. Mary&apos;s domains open in
+              your browser.
             </p>
             <a
               href={safeUrl}

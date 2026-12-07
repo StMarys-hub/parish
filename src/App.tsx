@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, BookOpen, CalendarDays, Info } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, Info, LayoutGrid } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
 import { HelpIconButton, HelpTopicId, RoleHelpModal } from './components/RoleHelpGuide';
@@ -10,6 +10,7 @@ import {
   SAMPLE_PARISH_INFO,
   SAMPLE_REGULAR_SCHEDULES,
 } from './data/sampleData';
+import { AppsHubView } from './features/apps/AppsHubView';
 import { BulletinView } from './features/bulletin/BulletinView';
 import { AboutParishView, ParishSegment } from './features/parish/AboutParishView';
 import { InstallShareBanner } from './features/pwa/InstallShareBanner';
@@ -47,7 +48,7 @@ import {
   WeeklyBulletin,
 } from './types/parish';
 
-type AppTab = 'bulletin' | 'schedules' | 'about' | 'reimbursements' | 'admin';
+type AppTab = 'bulletin' | 'schedules' | 'apps' | 'about' | 'reimbursements' | 'admin';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
@@ -55,6 +56,9 @@ export function App() {
     if (initialAuthCallbackState.openReimbursements) return 'reimbursements';
     if (typeof window !== 'undefined' && window.location.hash.startsWith('#/reimbursements')) {
       return 'reimbursements';
+    }
+    if (typeof window !== 'undefined' && window.location.hash.startsWith('#/apps')) {
+      return 'apps';
     }
     return 'bulletin';
   });
@@ -139,6 +143,10 @@ export function App() {
         setActiveTab('reimbursements');
         return;
       }
+      if (window.location.hash.startsWith('#/apps')) {
+        setActiveTab('apps');
+        return;
+      }
       // Prevent Supabase clearing #access_token=... or #error=... from bouncing out of Admin recovery
       if (
         passwordRecoveryPending ||
@@ -177,7 +185,13 @@ export function App() {
     }
     setActiveTab(tab);
     window.location.hash =
-      tab === 'admin' ? '#/admin' : tab === 'reimbursements' ? '#/reimbursements' : '';
+      tab === 'admin'
+        ? '#/admin'
+        : tab === 'reimbursements'
+          ? '#/reimbursements'
+          : tab === 'apps'
+            ? '#/apps'
+            : '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -232,6 +246,19 @@ export function App() {
                 >
                   Schedules
                 </button>
+                {PHASE_FLAGS.parishAppsHub && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('apps')}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                      activeTab === 'apps'
+                        ? 'bg-parish-navy text-white'
+                        : 'text-parish-muted hover:bg-parish-canvas hover:text-parish-ink'
+                    }`}
+                  >
+                    Apps
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -312,12 +339,26 @@ export function App() {
           />
         )}
 
+        {activeTab === 'apps' && PHASE_FLAGS.parishAppsHub && (
+          <ErrorBoundary
+            fallback={
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-900">
+                St. Mary&apos;s Apps Hub encountered an error. Existing parish bulletins &amp;
+                schedules remain unaffected.
+              </div>
+            }
+          >
+            <AppsHubView />
+          </ErrorBoundary>
+        )}
+
         {activeTab === 'about' && PHASE_FLAGS.aboutParish && (
           <AboutParishView
             info={parishInfo}
             initialSegment={parishSegment}
             onOpenAdmin={() => navigate('admin')}
             onOpenReimbursements={() => navigate('reimbursements')}
+            onOpenApps={() => navigate('apps')}
           />
         )}
 
@@ -393,7 +434,11 @@ export function App() {
           aria-label="Mobile bottom navigation"
           className="fixed bottom-0 left-0 right-0 z-30 border-t border-parish-border bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm sm:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-3">
+          <div
+            className={`mx-auto grid max-w-md ${
+              PHASE_FLAGS.parishAppsHub ? 'grid-cols-4' : 'grid-cols-3'
+            }`}
+          >
             <button
               type="button"
               onClick={() => navigate('bulletin')}
@@ -414,6 +459,18 @@ export function App() {
               <CalendarDays className="h-5 w-5" />
               Schedules
             </button>
+            {PHASE_FLAGS.parishAppsHub && (
+              <button
+                type="button"
+                onClick={() => navigate('apps')}
+                className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${
+                  activeTab === 'apps' ? 'text-parish-navy' : 'text-parish-muted'
+                }`}
+              >
+                <LayoutGrid className="h-5 w-5" />
+                Apps
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -439,11 +496,13 @@ export function App() {
         topicId={
           (activeTab === 'schedules'
             ? 'parishioner_schedules'
-            : activeTab === 'about'
-              ? 'parishioner_about'
-              : activeTab === 'reimbursements'
-                ? 'parishioner_reimbursements'
-                : 'parishioner_bulletin') as HelpTopicId
+            : activeTab === 'apps'
+              ? 'parishioner_apps'
+              : activeTab === 'about'
+                ? 'parishioner_about'
+                : activeTab === 'reimbursements'
+                  ? 'parishioner_reimbursements'
+                  : 'parishioner_bulletin') as HelpTopicId
         }
       />
     </div>

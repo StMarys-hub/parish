@@ -6,6 +6,7 @@ import {
   Globe,
   Info,
   Landmark,
+  LayoutGrid,
   Mail,
   MapPin,
   Navigation,
@@ -39,6 +40,7 @@ interface AboutParishViewProps {
   initialSegment?: ParishSegment;
   onOpenAdmin: () => void;
   onOpenReimbursements?: () => void;
+  onOpenApps?: () => void;
 }
 
 const PARISH_ON_NET_URL = 'https://stthomas.parishon.net/charlotte/site/login';
@@ -58,6 +60,7 @@ export function AboutParishView({
   initialSegment = 'info',
   onOpenAdmin,
   onOpenReimbursements,
+  onOpenApps,
 }: AboutParishViewProps) {
   const [segment, setSegment] = useState<ParishSegment>(initialSegment);
   const [textScale, setTextScale] = useState<TextScaleLevel>(() => getStoredTextScale());
@@ -376,6 +379,31 @@ export function AboutParishView({
                 className="rounded-xl bg-parish-navy px-4 py-2 text-xs font-semibold text-white hover:bg-parish-navy-dark"
               >
                 Submit / Track Receipt
+              </button>
+            </section>
+          )}
+
+          {/* St. Mary's Apps Hub Shortcut */}
+          {PHASE_FLAGS.parishAppsHub && onOpenApps && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-parish-border bg-white p-4 shadow-2xs sm:p-5">
+              <div className="flex items-start gap-3">
+                <div className="rounded-xl bg-parish-navy/10 p-2.5 text-parish-navy">
+                  <LayoutGrid className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-parish-ink">St. Mary&apos;s Apps Hub</h3>
+                  <p className="mt-0.5 text-xs text-parish-muted">
+                    Launch Ephphatha (Bible in a Year), St. Mary&apos;s Christmas Carol, and future
+                    parish companion apps.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenApps}
+                className="rounded-xl bg-parish-navy px-4 py-2 text-xs font-semibold text-white hover:bg-parish-navy-dark"
+              >
+                Open Apps Hub
               </button>
             </section>
           )}
