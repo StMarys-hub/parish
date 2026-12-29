@@ -29,6 +29,7 @@ import {
 } from '../../types/parish';
 import { AdminAuditLogViewer } from './AdminAuditLogViewer';
 import { AdminBulletinComposer } from './AdminBulletinComposer';
+import { AdminGalleryManager } from './AdminGalleryManager';
 import { AdminMinistryUpdatesManager } from './AdminMinistryUpdatesManager';
 import { AdminParishInfoEditor } from './AdminParishInfoEditor';
 import { AdminSchedulesEditor } from './AdminSchedulesEditor';
@@ -98,6 +99,7 @@ export function AdminPortal({
     | 'schedules'
     | 'parish'
     | 'website'
+    | 'gallery'
     | 'users'
     | 'theme'
     | 'audit'
@@ -503,6 +505,7 @@ export function AdminPortal({
       ['schedules', 'Regular Schedules', true],
       ['parish', 'Parish Info', canManageVicarTrusteeModules],
       ['website', 'Website Fixes', canManageVicarTrusteeModules],
+      ['gallery', 'Photo Gallery', canManageVicarTrusteeModules],
       ['users', 'Users & Roles', sandboxMode || isSuperAdminRole(adminProfile?.role)],
       ['theme', 'Liturgical Theme', sandboxMode || isSuperAdminRole(adminProfile?.role)],
       ['audit', 'Audit Logs', true],
@@ -681,6 +684,18 @@ export function AdminPortal({
           }
         >
           <AdminWebsiteContentEditor isSandbox={sandboxMode} onUpdated={onDataChanged} />
+        </ErrorBoundary>
+      )}
+
+      {adminTab === 'gallery' && canManageVicarTrusteeModules && (
+        <ErrorBoundary
+          fallback={
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+              Website Photo Gallery manager hit an unexpected error. Try refreshing.
+            </div>
+          }
+        >
+          <AdminGalleryManager isSandbox={sandboxMode} />
         </ErrorBoundary>
       )}
 

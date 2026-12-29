@@ -15,6 +15,7 @@ export type HelpTopicId =
   | 'admin_schedules'
   | 'admin_parish'
   | 'admin_website'
+  | 'admin_gallery'
   | 'admin_users'
   | 'admin_theme'
   | 'admin_audit';
@@ -305,6 +306,23 @@ export const ROLE_HELP_CONTENT: Record<HelpTopicId, HelpTopicContent> = {
         label: 'One-Click Undo & Audit Trail',
         detail:
           'Every edit keeps the previous version so you can revert in one tap. Giving links stay locked in reviewed code for parish fraud protection.',
+      },
+    ],
+  },
+  admin_gallery: {
+    title: 'Website Photo Gallery Manager Help',
+    subtitle: 'Add, remove, or hide photos on the official website via Cloudflare R2.',
+    audience: 'Vicar / Trustee',
+    bullets: [
+      {
+        label: 'Automatic Privacy & Speed',
+        detail:
+          'Every uploaded photo is re-encoded to crisp WebP (≤200 KB) with 100% of phone GPS/EXIF metadata stripped before leaving your device.',
+      },
+      {
+        label: 'Safe Environment & Unlimited Bandwidth',
+        detail:
+          'Requires parental/diocesan photo-release confirmation before publishing and stores files on Cloudflare R2 ($0 unlimited egress) so Feast traffic never affects the Parish App.',
       },
     ],
   },
