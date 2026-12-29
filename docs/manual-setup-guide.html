@@ -260,7 +260,7 @@
     <!-- STEP 1 -->
     <section class="card">
       <h2><span class="step-num">1</span> Generate Web Push VAPID Keys Locally</h2>
-      <p>Run the built-in generator inside <code>c:\Antygravity\parish</code>. Never commit the private key to GitHub.</p>
+      <p>Run the built-in generator inside <code>c:\AI\Antygravity\parish</code>. Never commit the private key to GitHub.</p>
       <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button><code>npm.cmd run generate-vapid</code></pre>
       <p>Keep the terminal output open—you will paste:</p>
       <ul>
@@ -318,7 +318,7 @@ npx.cmd supabase functions deploy publish-and-notify --no-verify-jwt</code></pre
       <h2><span class="step-num">4</span> Push to GitHub &amp; Enable Supabase Keep-Alive Cron</h2>
       <p>Supabase Free Tier pauses projects after 7 days with zero database activity. This repo includes <code>.github/workflows/supabase-keep-alive.yml</code> which runs every Monday &amp; Thursday at 12:00 PM UTC.</p>
       <ol>
-        <li>Create a new GitHub repository and push <code>c:\Antygravity\parish</code> (ensure <code>.env</code> is NOT committed—<code>.gitignore</code> blocks it).</li>
+        <li>Create a new GitHub repository and push <code>c:\AI\Antygravity\parish</code> (ensure <code>.env</code> is NOT committed—<code>.gitignore</code> blocks it).</li>
         <li>In GitHub, open <strong>Settings → Secrets and variables → Actions → New repository secret</strong> and add:
           <ul>
             <li><code>SUPABASE_URL</code> (your <code>https://xxxx.supabase.co</code>)</li>

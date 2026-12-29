@@ -204,6 +204,11 @@ export const ROLE_HELP_CONTENT: Record<HelpTopicId, HelpTopicContent> = {
         detail:
           'Instant push is unchecked by default to avoid alert fatigue — check it only for urgent new notices, or schedule a future publish time.',
       },
+      {
+        label: 'Official Website Spotlight (Auto-Expires)',
+        detail:
+          'Check "Also show on Official Website (stmarysyroclt.org)" to display a ticker line and/or attached event poster (e.g., New Year’s Eve Vigil) on the church homepage with an automatic expiry date & time.',
+      },
     ],
     tip: 'Use the composer’s "Help & Templates" button to load ready-to-edit Sample Templates A, B, or C.',
   },

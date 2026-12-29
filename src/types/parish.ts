@@ -302,6 +302,16 @@ export interface NoticeLocationItem {
   mapsUrl?: string | null;
 }
 
+export type WebsiteDisplayMode = 'ticker_only' | 'poster_spotlight' | 'banner_and_poster';
+
+export interface WebsiteSpotlightConfig {
+  enabled: boolean;
+  displayMode: WebsiteDisplayMode;
+  tickerText?: string | null;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+}
+
 export interface SpecialNoticeStructuredBlocks {
   paragraphs?: string[];
   timeline?: NoticeTimelineItem[];
@@ -312,6 +322,7 @@ export interface SpecialNoticeStructuredBlocks {
   locationLabel?: string | null;
   titleColor?: CardTitleColor | null;
   priority?: AnnouncementPriority | null;
+  websiteSpotlight?: WebsiteSpotlightConfig | null;
 }
 
 export interface SpecialAnnouncement {
@@ -336,6 +347,11 @@ export interface SpecialAnnouncement {
   published_at: string;
   scheduled_publish_at?: string | null;
   whatsapp_shared_at?: string | null;
+  show_on_website?: boolean;
+  website_display_mode?: WebsiteDisplayMode;
+  website_ticker_text?: string | null;
+  website_starts_at?: string | null;
+  website_expires_at?: string | null;
   created_at?: string;
   updated_at: string;
 }

@@ -14,6 +14,7 @@ import {
   SpecialAnnouncement,
   SpecialNoticeCategory,
   SpecialNoticeStructuredBlocks,
+  WebsiteDisplayMode,
 } from '../types/parish';
 
 const SPECIAL_CACHE_KEY = 'parish_cache_special_announcements_v1';
@@ -138,6 +139,25 @@ function mapNoticeRow(raw: Record<string, unknown>): SpecialAnnouncement {
     published_at: String(raw.published_at ?? raw.created_at ?? new Date().toISOString()),
     scheduled_publish_at: (raw.scheduled_publish_at as string | null | undefined) ?? null,
     whatsapp_shared_at: (raw.whatsapp_shared_at as string | null | undefined) ?? null,
+    show_on_website: Boolean(
+      raw.show_on_website ?? structuredBlocks.websiteSpotlight?.enabled ?? false
+    ),
+    website_display_mode:
+      ((raw.website_display_mode as WebsiteDisplayMode | undefined) ??
+        structuredBlocks.websiteSpotlight?.displayMode ??
+        'banner_and_poster'),
+    website_ticker_text:
+      (raw.website_ticker_text as string | null | undefined) ??
+      structuredBlocks.websiteSpotlight?.tickerText ??
+      null,
+    website_starts_at:
+      (raw.website_starts_at as string | null | undefined) ??
+      structuredBlocks.websiteSpotlight?.startsAt ??
+      null,
+    website_expires_at:
+      (raw.website_expires_at as string | null | undefined) ??
+      structuredBlocks.websiteSpotlight?.expiresAt ??
+      null,
     created_at: String(raw.created_at ?? raw.published_at ?? new Date().toISOString()),
     updated_at: String(raw.updated_at ?? raw.created_at ?? new Date().toISOString()),
   };
@@ -218,6 +238,16 @@ export async function upsertSpecialAnnouncement(
   const userId = await requireFreshUserId();
   const nowIso = new Date().toISOString();
 
+  const websiteColumns = {
+    show_on_website: Boolean(payload.show_on_website),
+    website_display_mode: payload.website_display_mode ?? 'banner_and_poster',
+    website_ticker_text: payload.website_ticker_text
+      ? sanitizePlainText(payload.website_ticker_text)
+      : null,
+    website_starts_at: payload.website_starts_at ?? null,
+    website_expires_at: payload.website_expires_at ?? null,
+  };
+
   const modernRow = {
     title: sanitizePlainText(payload.title),
     category_badge: payload.category_badge ?? 'Vicar Note',
@@ -234,6 +264,7 @@ export async function upsertSpecialAnnouncement(
     ...(payload.scheduled_publish_at !== undefined
       ? { scheduled_publish_at: payload.scheduled_publish_at }
       : {}),
+    ...websiteColumns,
     updated_by: userId,
     updated_at: nowIso,
   };
@@ -245,6 +276,31 @@ export async function upsertSpecialAnnouncement(
   const primaryRes = await primaryQuery.select().single();
   if (!primaryRes.error && primaryRes.data) {
     return mapNoticeRow(primaryRes.data as Record<string, unknown>);
+  }
+
+  // Graceful fallback when migration 20261229_website_spotlight.sql hasn't been applied yet:
+  // retry without dedicated website_* columns while keeping structured_blocks.websiteSpotlight intact.
+  const errText = `${primaryRes.error?.code ?? ''} ${primaryRes.error?.message ?? ''}`.toLowerCase();
+  if (
+    errText.includes('show_on_website') ||
+    errText.includes('website_display_mode') ||
+    errText.includes('website_expires_at') ||
+    errText.includes('pgrst204') ||
+    errText.includes('42703')
+  ) {
+    const compatRow: Record<string, unknown> = { ...modernRow };
+    delete compatRow.show_on_website;
+    delete compatRow.website_display_mode;
+    delete compatRow.website_ticker_text;
+    delete compatRow.website_starts_at;
+    delete compatRow.website_expires_at;
+    const compatQuery = payload.id
+      ? supabase.from('special_notices').update(compatRow).eq('id', payload.id)
+      : supabase.from('special_notices').insert(compatRow);
+    const compatRes = await compatQuery.select().single();
+    if (!compatRes.error && compatRes.data) {
+      return mapNoticeRow(compatRes.data as Record<string, unknown>);
+    }
   }
 
   if (!isMissingSpecialNoticesTable(primaryRes.error)) {

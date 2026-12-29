@@ -4,8 +4,10 @@ import {
   Bell,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Eye,
   FileUp,
+  Globe,
   HelpCircle,
   Megaphone,
   MessageCircle,
@@ -28,6 +30,13 @@ import { parseVicarMessage } from '../../lib/vicarMessageParser';
 import { sanitizeActionUrl, sanitizePlainText } from '../../lib/sanitize';
 import { cleanAnnouncementTitle, stripFormattingMarkers } from '../../lib/textFormat';
 import { formatSpecialNoticeForWhatsApp } from '../../lib/whatsappFormat';
+import {
+  buildWebsiteExpiryPreset,
+  extractWebsiteSpotlight,
+  formatDateToLocalInput,
+  getWebsiteSpotlightStatus,
+  validateWebsiteSpotlightWindow,
+} from '../../lib/websiteSpotlight';
 import { getLocalWhatsAppSharedAt } from '../../services/whatsappShareService';
 import {
   deleteSpecialAnnouncement,
@@ -44,6 +53,7 @@ import {
   SpecialAnnouncement,
   SpecialNoticeCategory,
   SpecialNoticeStructuredBlocks,
+  WebsiteDisplayMode,
 } from '../../types/parish';
 
 interface SpecialAnnouncementComposerProps {
@@ -186,6 +196,14 @@ export function SpecialAnnouncementComposer({
   const [sendPush, setSendPush] = useState(false);
   const [scheduledPublishLocal, setScheduledPublishLocal] = useState('');
 
+  // Official Website (stmarysyroclt.org) Time-Bounded Spotlight Controls
+  const [showOnWebsite, setShowOnWebsite] = useState(false);
+  const [websiteDisplayMode, setWebsiteDisplayMode] =
+    useState<WebsiteDisplayMode>('banner_and_poster');
+  const [websiteTickerText, setWebsiteTickerText] = useState('');
+  const [websiteStartsLocal, setWebsiteStartsLocal] = useState('');
+  const [websiteExpiresLocal, setWebsiteExpiresLocal] = useState('');
+
   const [previewExpanded, setPreviewExpanded] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [whatsAppTarget, setWhatsAppTarget] = useState<SpecialAnnouncement | null>(null);
@@ -314,6 +332,11 @@ export function SpecialAnnouncementComposer({
     setIsPinned(false);
     setSendPush(false);
     setScheduledPublishLocal('');
+    setShowOnWebsite(false);
+    setWebsiteDisplayMode('banner_and_poster');
+    setWebsiteTickerText('');
+    setWebsiteStartsLocal('');
+    setWebsiteExpiresLocal('');
   };
 
   const startEditing = (item: SpecialAnnouncement) => {
@@ -355,6 +378,20 @@ export function SpecialAnnouncementComposer({
     setFlyerMimeType(item.flyer_mime_type ?? '');
     setFlyerNote(null);
     setIsPinned(item.is_pinned);
+    const webCfg = extractWebsiteSpotlight(item);
+    setShowOnWebsite(webCfg.enabled);
+    setWebsiteDisplayMode(webCfg.displayMode);
+    setWebsiteTickerText(webCfg.tickerText ?? '');
+    setWebsiteStartsLocal(
+      webCfg.startsAt && Number.isFinite(Date.parse(webCfg.startsAt))
+        ? formatDateToLocalInput(new Date(webCfg.startsAt))
+        : ''
+    );
+    setWebsiteExpiresLocal(
+      webCfg.expiresAt && Number.isFinite(Date.parse(webCfg.expiresAt))
+        ? formatDateToLocalInput(new Date(webCfg.expiresAt))
+        : ''
+    );
     setStatusBanner(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -381,12 +418,38 @@ export function SpecialAnnouncementComposer({
         throw new Error('Web / Registration link must start with https://');
       }
 
+      const websiteStartsIso =
+        showOnWebsite && websiteStartsLocal
+          ? new Date(websiteStartsLocal).toISOString()
+          : showOnWebsite
+            ? new Date().toISOString()
+            : null;
+      const websiteExpiresIso =
+        showOnWebsite && websiteExpiresLocal
+          ? new Date(websiteExpiresLocal).toISOString()
+          : null;
+      const websiteValidationError = validateWebsiteSpotlightWindow(
+        showOnWebsite,
+        websiteStartsIso,
+        websiteExpiresIso
+      );
+      if (websiteValidationError) {
+        throw new Error(websiteValidationError);
+      }
+
       const finalBlocks: SpecialNoticeStructuredBlocks = {
         ...structuredBlocks,
         eventDateLabel: eventDateLabel.trim() ? sanitizePlainText(eventDateLabel) : null,
         locationLabel: locationLabel.trim() ? sanitizePlainText(locationLabel) : null,
         titleColor,
         priority,
+        websiteSpotlight: {
+          enabled: showOnWebsite,
+          displayMode: websiteDisplayMode,
+          tickerText: websiteTickerText.trim() ? sanitizePlainText(websiteTickerText) : null,
+          startsAt: websiteStartsIso,
+          expiresAt: websiteExpiresIso,
+        },
       };
 
       const isNewPublish = !editingId;
@@ -417,6 +480,11 @@ export function SpecialAnnouncementComposer({
         flyer_mime_type: flyerMimeType || null,
         is_pinned: isPinned,
         status: 'published',
+        show_on_website: showOnWebsite,
+        website_display_mode: websiteDisplayMode,
+        website_ticker_text: websiteTickerText.trim() || null,
+        website_starts_at: websiteStartsIso,
+        website_expires_at: websiteExpiresIso,
         ...(isFutureSchedule && scheduledDate
           ? { scheduled_publish_at: scheduledDate.toISOString() }
           : {}),
@@ -861,6 +929,132 @@ export function SpecialAnnouncementComposer({
             </div>
           )}
 
+          <div className="rounded-xl border border-sky-200/80 bg-sky-50/45 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#1E3A5F]">
+                <input
+                  type="checkbox"
+                  checked={showOnWebsite}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setShowOnWebsite(checked);
+                    if (checked && !websiteExpiresLocal) {
+                      setWebsiteExpiresLocal(buildWebsiteExpiryPreset('weekend'));
+                    }
+                  }}
+                  className="h-4 w-4 rounded border-slate-300 text-[#1E3A5F]"
+                />
+                <Globe className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                <span>Also show on Official Website (stmarysyroclt.org)</span>
+              </label>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-800 ring-1 ring-sky-200">
+                Auto-Expires
+              </span>
+            </div>
+
+            {showOnWebsite && (
+              <div className="mt-3 space-y-3 border-t border-sky-200/70 pt-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#526071]">
+                      Website Display Style
+                    </label>
+                    <select
+                      aria-label="Website Display Style"
+                      value={websiteDisplayMode}
+                      onChange={(e) => setWebsiteDisplayMode(e.target.value as WebsiteDisplayMode)}
+                      className="mt-1 w-full rounded-lg border border-[#E7E2DA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E293B]"
+                    >
+                      <option value="banner_and_poster">Ticker Text + Featured Poster</option>
+                      <option value="poster_spotlight">Featured Poster Spotlight Only</option>
+                      <option value="ticker_only">Top Ticker Text Only (e.g., Qurbana times)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#526071]">
+                      Short Website Ticker Line (optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={180}
+                      value={websiteTickerText}
+                      onChange={(e) => setWebsiteTickerText(e.target.value)}
+                      placeholder="e.g., Christmas Eve Qurbana @ 7:30 PM • Christmas Day @ 9:00 AM"
+                      className="mt-1 w-full rounded-lg border border-[#E7E2DA] bg-white px-2.5 py-1.5 text-xs text-[#1E293B]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="website-starts-at"
+                      className="block text-[11px] font-semibold text-[#526071]"
+                    >
+                      Show on Website Starting (optional — defaults Now)
+                    </label>
+                    <input
+                      id="website-starts-at"
+                      type="datetime-local"
+                      value={websiteStartsLocal}
+                      onChange={(e) => setWebsiteStartsLocal(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#E7E2DA] bg-white px-2.5 py-1.5 text-xs text-[#1E293B]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="website-expires-at"
+                      className="flex items-center gap-1 text-[11px] font-semibold text-[#526071]"
+                    >
+                      <Clock className="h-3 w-3 text-sky-700" aria-hidden="true" />
+                      <span>Auto-Remove From Website At *</span>
+                    </label>
+                    <input
+                      id="website-expires-at"
+                      type="datetime-local"
+                      required={showOnWebsite}
+                      value={websiteExpiresLocal}
+                      onChange={(e) => setWebsiteExpiresLocal(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#E7E2DA] bg-white px-2.5 py-1.5 text-xs text-[#1E293B]"
+                    />
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setWebsiteExpiresLocal(buildWebsiteExpiryPreset('24h'))}
+                        className="rounded-md border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-50"
+                      >
+                        +24 Hours
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWebsiteExpiresLocal(buildWebsiteExpiryPreset('weekend'))}
+                        className="rounded-md border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-50"
+                      >
+                        End of Weekend
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWebsiteExpiresLocal(buildWebsiteExpiryPreset('7d'))}
+                        className="rounded-md border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-50"
+                      >
+                        +7 Days
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {websiteDisplayMode !== 'ticker_only' && !flyerUrl && (
+                  <p className="text-[11px] font-medium text-amber-800">
+                    Tip: Attach a poster image above (e.g., New Year&apos;s Eve Vigil JPG/PNG) so
+                    it appears automatically in the website&apos;s Featured Poster Spotlight.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <label htmlFor="special-schedule-publish" className="font-semibold text-[#526071]">
@@ -972,6 +1166,17 @@ export function SpecialAnnouncementComposer({
                       minute: '2-digit',
                     })
                   : null;
+              const websiteStatus = getWebsiteSpotlightStatus(item);
+              const websiteCfg = extractWebsiteSpotlight(item);
+              const websiteExpiryLabel =
+                websiteCfg.expiresAt && Number.isFinite(Date.parse(websiteCfg.expiresAt))
+                  ? new Date(websiteCfg.expiresAt).toLocaleString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })
+                  : null;
 
               return (
                 <article
@@ -1013,6 +1218,24 @@ export function SpecialAnnouncementComposer({
                           className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-parish-gold/40 bg-parish-gold-soft text-parish-gold"
                         >
                           <Pin className="h-3 w-3 fill-current" aria-hidden="true" />
+                        </span>
+                      )}
+                      {websiteStatus !== 'off' && (
+                        <span
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                            websiteStatus === 'live'
+                              ? 'border-sky-200 bg-sky-50 text-sky-800'
+                              : websiteStatus === 'scheduled'
+                                ? 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                                : 'border-slate-200 bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          <Globe className="h-2.5 w-2.5" aria-hidden="true" />
+                          {websiteStatus === 'live'
+                            ? `Website Live${websiteExpiryLabel ? ` until ${websiteExpiryLabel}` : ''}`
+                            : websiteStatus === 'scheduled'
+                              ? 'Website Scheduled'
+                              : 'Website Expired'}
                         </span>
                       )}
                       {Boolean(
