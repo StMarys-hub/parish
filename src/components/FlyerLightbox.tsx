@@ -66,15 +66,24 @@ export function FlyerLightbox({ isOpen, title, url, mimeType, onClose }: FlyerLi
 
         <div className="flex-1 overflow-auto bg-slate-100 p-2 sm:p-4">
           {isPdf ? (
-            <div className="flex flex-col items-center gap-3">
-              <iframe
-                src={safeUrl}
-                title={title}
-                className="h-[68vh] w-full rounded-lg border border-slate-200 bg-white"
-              />
-              <p className="text-center text-xs text-[#526071]">
-                On some mobile browsers, tap <strong>Open</strong> above to view or download the full PDF.
-              </p>
+            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-2xs">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF3F8] text-[#1E3A5F]">
+                <FileText className="h-7 w-7" />
+              </div>
+              <div className="max-w-md space-y-1.5">
+                <p className="text-base font-bold text-[#1E293B]">{title}</p>
+                <p className="text-xs leading-relaxed text-[#526071]">
+                  For security and best readability on iPhone, Android, and desktop browsers, PDF flyers open directly in your device&apos;s native PDF viewer.
+                </p>
+              </div>
+              <a
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A5F] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#13294B]"
+              >
+                Open / Download PDF <ExternalLink className="h-4 w-4" />
+              </a>
             </div>
           ) : (
             <img

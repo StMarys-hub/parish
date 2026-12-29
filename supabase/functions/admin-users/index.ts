@@ -3,12 +3,7 @@
 // Uses SUPABASE_SERVICE_ROLE_KEY strictly server-side, verified against caller JWT + admin_users.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, x-supabase-client-platform, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { buildCorsHeaders, sanitizeParishRedirectUrl } from "../_shared/cors.ts";
 
 type AdminRole = "super_admin" | "vicar" | "trustee" | "secretary";
 
@@ -31,19 +26,22 @@ function isSuperAdminRole(role: string | null | undefined): boolean {
 }
 
 function sanitizeRedirect(url?: string): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:" || parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
-      return parsed.toString();
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
+  return sanitizeParishRedirectUrl(url);
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
+  const jsonOk = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  const jsonError = (error: string, status: number) =>
+    new Response(JSON.stringify({ error }), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -426,17 +424,3 @@ Deno.serve(async (req: Request) => {
     return jsonError(message, 500);
   }
 });
-
-function jsonOk(data: unknown) {
-  return new Response(JSON.stringify(data), {
-    status: 200,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-function jsonError(error: string, status: number) {
-  return new Response(JSON.stringify({ error }), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}

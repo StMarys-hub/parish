@@ -15,15 +15,35 @@ clientsClaim();
 // Precache static Vite build assets (JS, CSS, HTML, icons)
 precacheAndRoute(self.__WB_MANIFEST);
 
-// 1. Supabase public REST API GET requests: NetworkFirst with 2s timeout for weak church Wi-Fi/cellular
-//    Excludes admin/audit/reimbursement endpoints so private data is never stored in the SW cache.
+// 1. Supabase public REST API GET requests: strict allowlist of public-only endpoints
+//    Never caches audit_logs, admin_users, reimbursement tables, or authenticated admin drafts.
+const PUBLIC_API_ALLOWLIST = [
+  '/rest/v1/weekly_bulletins',
+  '/rest/v1/public_website_bulletins',
+  '/rest/v1/public_website_notices',
+  '/rest/v1/regular_schedules',
+  '/rest/v1/parish_info',
+  '/rest/v1/app_settings',
+  '/rest/v1/special_notices',
+  '/rest/v1/ministry_updates',
+  '/rest/v1/site_content_overrides',
+  '/rest/v1/rpc/get_website_bootstrap',
+];
+
 registerRoute(
-  ({ url, request }) =>
-    request.method === 'GET' &&
-    url.hostname.endsWith('.supabase.co') &&
-    url.pathname.startsWith('/rest/v1/') &&
-    !url.pathname.includes('admin_') &&
-    !url.pathname.includes('reimbursement'),
+  ({ url, request }) => {
+    if (request.method !== 'GET') return false;
+    if (!url.hostname.endsWith('.supabase.co')) return false;
+    // Skip caching when an authenticated user/admin JWT is sent (prevents draft/private leak on shared devices)
+    const authHeader = request.headers.get('authorization') ?? '';
+    const apiKey = request.headers.get('apikey') ?? '';
+    if (authHeader && apiKey && authHeader !== `Bearer ${apiKey}`) {
+      return false;
+    }
+    return PUBLIC_API_ALLOWLIST.some(
+      (prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}?`)
+    );
+  },
   new NetworkFirst({
     cacheName: 'parish-api-cache',
     networkTimeoutSeconds: 2,
@@ -35,6 +55,13 @@ registerRoute(
     ],
   })
 );
+
+// Purge cached API responses immediately when requested by the app (e.g., on admin sign-out)
+self.addEventListener('message', (event: ExtendableMessageEvent) => {
+  if (event.data && (event.data as { type?: string }).type === 'CLEAR_AUTH_CACHES') {
+    event.waitUntil(caches.delete('parish-api-cache'));
+  }
+});
 
 // 2. Uploaded Flyers & Brochures in Supabase Storage: CacheFirst (immutable UUID paths)
 registerRoute(

@@ -4,12 +4,11 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush";
+import { buildCorsHeaders } from "../_shared/cors.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, x-supabase-client-platform, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_PUSH_HOST_RE =
+  /^https:\/\/(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)(:[0-9]+)?\//i;
+const MAX_PUSH_SUBSCRIBERS = 1500;
 
 interface NotifyRequest {
   bulletinId?: string;
@@ -45,6 +44,18 @@ function normalizeVapidSubject(rawInput?: string): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
+  const jsonOk = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  const jsonError = (error: string, status: number) =>
+    new Response(JSON.stringify({ error }), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -151,15 +162,20 @@ Deno.serve(async (req: Request) => {
       vapidKeys,
     });
 
-    // 5. Fetch active push subscriptions (service_role bypasses private RLS)
-    const { data: subs, error: subsErr } = await adminClient
+    // 5. Fetch active push subscriptions (bounded + allowlisted Web Push hosts only)
+    const { data: rawSubs, error: subsErr } = await adminClient
       .from("push_subscriptions")
       .select("id, endpoint, p256dh, auth, platform")
-      .eq("is_active", true);
+      .eq("is_active", true)
+      .limit(MAX_PUSH_SUBSCRIBERS);
 
     if (subsErr) {
       return jsonError("Failed to query subscriptions", 500);
     }
+
+    const subs = (rawSubs ?? []).filter(
+      (s) => typeof s.endpoint === "string" && ALLOWED_PUSH_HOST_RE.test(s.endpoint)
+    );
 
     const payload = JSON.stringify({
       title: (body.pushTitle ?? "St. Mary's Parish Update").slice(0, 100),
@@ -313,18 +329,4 @@ function parseVapidKeysJson(rawInput: string): webpush.ExportedVapidKeys {
     });
 
   return JSON.parse(normalized) as webpush.ExportedVapidKeys;
-}
-
-function jsonOk(data: unknown) {
-  return new Response(JSON.stringify(data), {
-    status: 200,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-function jsonError(error: string, status: number) {
-  return new Response(JSON.stringify({ error }), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
 }

@@ -17,9 +17,9 @@ export const PHASE_FLAGS = {
   ministryUpdates: true,
   unreadIndicators: true,
   parishAppsHub: true,
+  dailyReadingsAndNovenas: true,
 
   // Deferred Future Modules
-  dailyReadingsAndNovenas: false,
   livestreamEmbeds: false,
   inAppRsvps: false,
   prayerRequests: false,

@@ -14,6 +14,7 @@ export type HelpTopicId =
   | 'admin_reimbursements'
   | 'admin_schedules'
   | 'admin_parish'
+  | 'admin_website'
   | 'admin_users'
   | 'admin_theme'
   | 'admin_audit';
@@ -39,7 +40,7 @@ const ROLE_PERMISSION_SUMMARY: Record<AdminRole, string> = {
   trustee:
     'Trustee access: publish bulletins, special notices, ministry updates, schedules, and parish info; review, approve, mark paid, export CSV, and download private receipts in Reimbursements. Deleting bulletins and managing roles are restricted to the Vicar / Super Admin.',
   secretary:
-    'Secretary access: draft & publish weekly bulletins, special notices, ministry updates, schedules, and parish info. Reimbursement approvals, theme overrides, and user role management are restricted to Trustees & Vicar.',
+    'Secretary access: draft & publish weekly bulletins, ministry updates, and regular schedules. Special notices, push dispatch, reimbursements, parish info, website corrections, theme overrides, and user roles are restricted to Trustees & Vicar.',
 };
 
 export const ROLE_HELP_CONTENT: Record<HelpTopicId, HelpTopicContent> = {
@@ -276,7 +277,7 @@ export const ROLE_HELP_CONTENT: Record<HelpTopicId, HelpTopicContent> = {
   admin_parish: {
     title: 'Parish Info Editor Help',
     subtitle: 'Update church contact details, GPS link, leadership, and office hours.',
-    audience: 'Vicar / Trustee / Secretary',
+    audience: 'Vicar / Trustee',
     bullets: [
       {
         label: 'Public Directory Sync',
@@ -287,6 +288,23 @@ export const ROLE_HELP_CONTENT: Record<HelpTopicId, HelpTopicContent> = {
         label: 'Leadership Roster',
         detail:
           'Add, edit, or reorder Parish Trustees and contact details whenever leadership terms rotate.',
+      },
+    ],
+  },
+  admin_website: {
+    title: 'Website Corrections Help (No Coding)',
+    subtitle: 'Fix typos, schedule notes, office hours, or pastoral messages on the official website.',
+    audience: 'Vicar / Trustee',
+    bullets: [
+      {
+        label: 'Plain Text & Preview First',
+        detail:
+          'Edit any approved website text slot, preview it before saving, and publish immediately without touching code or the database.',
+      },
+      {
+        label: 'One-Click Undo & Audit Trail',
+        detail:
+          'Every edit keeps the previous version so you can revert in one tap. Giving links stay locked in reviewed code for parish fraud protection.',
       },
     ],
   },

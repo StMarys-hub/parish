@@ -108,8 +108,8 @@ export const SAMPLE_REGULAR_SCHEDULES: RegularScheduleItem[] = [
     group_name: 'Outreach Missions (South Carolina)',
     day_label: '1st Sunday',
     time_label: '4:30 PM',
-    title: 'Holy Qurbana — Blythwood, SC',
-    location: 'Transfiguration Catholic Church, Blythwood, SC',
+    title: 'Holy Qurbana — Blythewood, SC',
+    location: 'Transfiguration Catholic Church, Blythewood, SC',
     is_active: true,
   },
   {
@@ -142,7 +142,7 @@ export const SAMPLE_BULLETINS: WeeklyBulletin[] = [
       { date: '2026-06-04', dayLabel: 'Thursday', feastNote: 'Feast of the Body and Blood of Christ', items: [{ time: '6:30 PM', title: 'Rosary' }, { time: '7:00 PM', title: 'Holy Qurbana followed by Adoration' }] },
       { date: '2026-06-05', dayLabel: 'First Friday', feastNote: 'First Friday Devotion', items: [{ time: '12:00 PM – 6:30 PM', title: 'Silent Adoration' }, { time: '6:30 PM', title: 'Rosary' }, { time: '7:00 PM', title: 'Holy Qurbana followed by Adoration' }] },
       { date: '2026-06-06', dayLabel: 'Saturday', feastNote: null, items: [{ time: '9:30 AM', title: 'Rosary' }, { time: '10:00 AM', title: 'Holy Qurbana followed by Novena of Mother of Perpetual Help', celebrant: 'Fr. Rodolph Wakim' }] },
-      { date: '2026-06-07', dayLabel: 'Sunday', feastNote: null, items: [{ time: '8:00 AM', title: 'Holy Qurbana', celebrant: 'Fr. Siby Sebastian' }, { time: '9:30 AM', title: 'Adoration and Rosary' }, { time: '10:00 AM', title: 'Holy Qurbana', celebrant: 'Fr. Siby Sebastian' }, { time: '4:30 PM', title: 'Holy Qurbana at Transfiguration Catholic Church, Blythwood, SC' }] },
+      { date: '2026-06-07', dayLabel: 'Sunday', feastNote: null, items: [{ time: '8:00 AM', title: 'Holy Qurbana', celebrant: 'Fr. Siby Sebastian' }, { time: '9:30 AM', title: 'Adoration and Rosary' }, { time: '10:00 AM', title: 'Holy Qurbana', celebrant: 'Fr. Siby Sebastian' }, { time: '4:30 PM', title: 'Holy Qurbana at Transfiguration Catholic Church, Blythewood, SC' }] },
     ],
     announcements: [
       {

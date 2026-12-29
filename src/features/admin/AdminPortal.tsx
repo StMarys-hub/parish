@@ -34,6 +34,7 @@ import { AdminParishInfoEditor } from './AdminParishInfoEditor';
 import { AdminSchedulesEditor } from './AdminSchedulesEditor';
 import { AdminThemeControl } from './AdminThemeControl';
 import { AdminUsersManager } from './AdminUsersManager';
+import { AdminWebsiteContentEditor } from './AdminWebsiteContentEditor';
 import { SpecialAnnouncementComposer } from './SpecialAnnouncementComposer';
 import { TrusteeReimbursementQueue } from './TrusteeReimbursementQueue';
 
@@ -96,6 +97,7 @@ export function AdminPortal({
     | 'reimbursements'
     | 'schedules'
     | 'parish'
+    | 'website'
     | 'users'
     | 'theme'
     | 'audit'
@@ -119,6 +121,19 @@ export function AdminPortal({
     }
   };
 
+  const clearServiceWorkerAuthCaches = () => {
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_AUTH_CACHES' });
+      }
+      if ('caches' in window) {
+        void caches.delete('parish-api-cache');
+      }
+    } catch {
+      // Ignore cache clear failures
+    }
+  };
+
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     loadAdminState();
@@ -129,6 +144,7 @@ export function AdminPortal({
       if (event === 'PASSWORD_RECOVERY') {
         setRecoveryMode(true);
       } else if (event === 'SIGNED_OUT') {
+        clearServiceWorkerAuthCaches();
         setAdminProfile(null);
       }
     });
@@ -269,6 +285,7 @@ export function AdminPortal({
   };
 
   const handleLogout = async () => {
+    clearServiceWorkerAuthCaches();
     if (supabase) await supabase.auth.signOut();
     setAdminProfile(null);
     setSandboxMode(false);
@@ -471,6 +488,26 @@ export function AdminPortal({
   const activeDraft = bulletins[selectedBulletinIdx] ?? fallbackBulletin;
   const canDeleteBulletin =
     !sandboxMode && isSuperAdminRole(adminProfile?.role) && bulletins.length > 1;
+  const canManageVicarTrusteeModules =
+    sandboxMode ||
+    adminProfile?.role === 'super_admin' ||
+    adminProfile?.role === 'vicar' ||
+    adminProfile?.role === 'trustee';
+
+  const visibleTabs = (
+    [
+      ['composer', 'Bulletin Composer', true],
+      ['special', 'Special Notices', canManageVicarTrusteeModules],
+      ['ministries', 'Ministry Updates', true],
+      ['reimbursements', 'Reimbursements', canManageVicarTrusteeModules],
+      ['schedules', 'Regular Schedules', true],
+      ['parish', 'Parish Info', canManageVicarTrusteeModules],
+      ['website', 'Website Fixes', canManageVicarTrusteeModules],
+      ['users', 'Users & Roles', sandboxMode || isSuperAdminRole(adminProfile?.role)],
+      ['theme', 'Liturgical Theme', sandboxMode || isSuperAdminRole(adminProfile?.role)],
+      ['audit', 'Audit Logs', true],
+    ] as const
+  ).filter(([, , visible]) => visible);
 
   return (
     <div className="space-y-4">
@@ -513,21 +550,9 @@ export function AdminPortal({
         </div>
       </div>
 
-      {/* Admin Module Switcher */}
+      {/* Admin Module Switcher (strictly aligned with backend RBAC roles) */}
       <ScrollablePillBar ariaLabel="Admin portal sections">
-        {(
-          [
-            ['composer', 'Bulletin Composer'],
-            ['special', 'Special Notices'],
-            ['ministries', 'Ministry Updates'],
-            ['reimbursements', 'Reimbursements'],
-            ['schedules', 'Regular Schedules'],
-            ['parish', 'Parish Info'],
-            ['users', 'Users & Roles'],
-            ['theme', 'Liturgical Theme'],
-            ['audit', 'Audit Logs'],
-          ] as const
-        ).map(([key, label]) => (
+        {visibleTabs.map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -639,12 +664,24 @@ export function AdminPortal({
         />
       )}
 
-      {adminTab === 'parish' && (
+      {adminTab === 'parish' && canManageVicarTrusteeModules && (
         <AdminParishInfoEditor
           initialInfo={parishInfo}
           isSandbox={sandboxMode}
           onUpdated={onDataChanged}
         />
+      )}
+
+      {adminTab === 'website' && canManageVicarTrusteeModules && (
+        <ErrorBoundary
+          fallback={
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+              Website Corrections editor hit an unexpected error. Try refreshing.
+            </div>
+          }
+        >
+          <AdminWebsiteContentEditor isSandbox={sandboxMode} onUpdated={onDataChanged} />
+        </ErrorBoundary>
       )}
 
       {adminTab === 'users' && (

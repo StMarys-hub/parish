@@ -50,6 +50,7 @@ import { PushOptInCard } from '../notifications/PushOptInCard';
 import { SpecialAnnouncementsFeed } from '../special/SpecialAnnouncementsFeed';
 import { CollectionHighlightCard } from './CollectionHighlightCard';
 import { ParishInstantSearch, SearchHit } from './ParishInstantSearch';
+import { TodaysReadingsCard } from './TodaysReadingsCard';
 
 interface BulletinViewProps {
   bulletins: WeeklyBulletin[];
@@ -883,6 +884,13 @@ export function BulletinView({
             onMarkRead={markRead}
             onCardInteract={handleOtherInteract}
           />
+        </ErrorBoundary>
+      )}
+
+      {/* Today's Syro-Malabar Holy Qurbana Readings (Shared Panchangam JSON — Zero DB Load) */}
+      {PHASE_FLAGS.dailyReadingsAndNovenas && !isPreview && (
+        <ErrorBoundary>
+          <TodaysReadingsCard />
         </ErrorBoundary>
       )}
 

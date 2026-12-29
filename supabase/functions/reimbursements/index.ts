@@ -6,13 +6,7 @@
 // 4. Verified Trustee / Super Admin (Vicar) queue, receipt signing, and access control management.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, x-supabase-client-platform, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { buildCorsHeaders } from "../_shared/cors.ts";
 
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
@@ -32,19 +26,21 @@ const ALLOWED_GATE_MODES = new Set([
   "login_with_rate_limit",
 ]);
 const SIGNED_URL_TTL_SECONDS = 300; // 5-minute short-lived URL
+const PBKDF2_ITERATIONS = 100_000;
 
-function jsonOk(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-function jsonError(message: string, status = 400) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+function makeResponders(corsHeaders: Record<string, string>) {
+  return {
+    jsonOk: (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }),
+    jsonError: (message: string, status = 400) =>
+      new Response(JSON.stringify({ error: message }), {
+        status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }),
+  };
 }
 
 function cleanText(input: unknown, maxLen = 500): string {
@@ -55,16 +51,82 @@ function cleanText(input: unknown, maxLen = 500): string {
     .slice(0, maxLen);
 }
 
-async function sha256Hex(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
 
+function hexToBytes(hex: string): Uint8Array | null {
+  if (!/^[0-9a-f]+$/i.test(hex) || hex.length % 2 !== 0) return null;
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return bytesToHex(new Uint8Array(digest));
+}
+
 async function hashParishPin(pin: string): Promise<string> {
-  return sha256Hex(`parish-reimb-pin-v1:${pin.trim().toUpperCase()}`);
+  const normalized = pin.trim().toUpperCase();
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(normalized),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    keyMaterial,
+    256
+  );
+  return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${bytesToHex(salt)}$${bytesToHex(new Uint8Array(bits))}`;
+}
+
+async function verifyParishPin(pin: string, storedHash: string | null): Promise<boolean> {
+  if (!storedHash) return false;
+  const normalized = pin.trim().toUpperCase();
+  if (storedHash.startsWith("pbkdf2_sha256$")) {
+    const parts = storedHash.split("$");
+    if (parts.length !== 4) return false;
+    const iterations = Number(parts[1]);
+    const salt = hexToBytes(parts[2]);
+    const expectedHex = parts[3];
+    if (!salt || !Number.isInteger(iterations) || iterations < 10_000) return false;
+    const keyMaterial = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(normalized),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+      keyMaterial,
+      256
+    );
+    return timingSafeEqualHex(bytesToHex(new Uint8Array(bits)), expectedHex);
+  }
+  // Legacy v1 compatibility until Trustees rotate PIN
+  const legacyCandidate = await sha256Hex(`parish-reimb-pin-v1:${normalized}`);
+  return timingSafeEqualHex(legacyCandidate, storedHash);
 }
 
 function generateRandomHex(byteLength: number): string {
@@ -178,7 +240,8 @@ async function verifySignedInCaller(
   req: Request,
   supabaseUrl: string,
   supabaseAnonKey: string,
-  adminClient: ReturnType<typeof createClient>
+  adminClient: ReturnType<typeof createClient>,
+  jsonError: (msg: string, status?: number) => Response
 ) {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
@@ -230,6 +293,9 @@ async function getSubmitterEligibility(
 
   const isBlocked = Boolean(subRow?.is_blocked) && !isAdmin;
   const isApproved = isAdmin || Boolean(subRow?.is_approved);
+  const pinFailedAttempts = Number(subRow?.pin_failed_attempts ?? 0);
+  const pinLockedUntil = subRow?.pin_locked_until ? String(subRow.pin_locked_until) : null;
+  const isPinLocked = Boolean(pinLockedUntil && Date.parse(pinLockedUntil) > Date.now());
 
   // PIN verification stays valid until Trustees rotate/update the PIN
   const pinVerifiedAt = subRow?.pin_verified_at ? Date.parse(String(subRow.pin_verified_at)) : 0;
@@ -270,10 +336,54 @@ async function getSubmitterEligibility(
     isApproved,
     pinVerified,
     canSubmit,
+    pinFailedAttempts,
+    pinLockedUntil,
+    isPinLocked,
   };
 }
 
+async function recordFailedPinAttempt(
+  adminClient: ReturnType<typeof createClient>,
+  userId: string,
+  userEmail: string,
+  currentFailures: number
+) {
+  const normalizedEmail = userEmail.trim().toLowerCase();
+  const nextFailures = currentFailures + 1;
+  let lockedUntilIso: string | null = null;
+  if (nextFailures >= 10) {
+    lockedUntilIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  } else if (nextFailures >= 5) {
+    lockedUntilIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  }
+
+  await adminClient.from("reimbursement_submitters").upsert({
+    email: normalizedEmail,
+    user_id: userId,
+    pin_failed_attempts: nextFailures,
+    pin_locked_until: lockedUntilIso,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (nextFailures === 5 || nextFailures >= 10) {
+    await adminClient.from("audit_logs").insert({
+      actor_user_id: userId,
+      actor_email: normalizedEmail,
+      actor_role: "submitter",
+      action: "PIN_LOCKOUT",
+      table_name: "reimbursement_submitters",
+      record_id: normalizedEmail,
+      change_summary: `Reimbursement PIN locked after ${nextFailures} failed attempts`,
+    });
+  }
+
+  return { nextFailures, lockedUntilIso };
+}
+
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
+  const { jsonOk, jsonError } = makeResponders(corsHeaders);
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -293,7 +403,8 @@ Deno.serve(async (req: Request) => {
       req,
       supabaseUrl,
       supabaseAnonKey,
-      adminClient
+      adminClient,
+      jsonError
     );
     if (callerErr || !user || !user.email) return callerErr!;
 
@@ -342,19 +453,38 @@ Deno.serve(async (req: Request) => {
               403
             );
           }
+          if (eligibility.isPinLocked) {
+            return jsonError(
+              "Too many incorrect PIN attempts. Please wait before trying again or ask a Parish Trustee.",
+              429
+            );
+          }
           if (!submittedPin) {
             return jsonError("Enter the Parish Submission PIN to unlock receipt uploads.", 403);
           }
-          const candidatePinHash = await hashParishPin(submittedPin);
-          if (candidatePinHash !== eligibility.pinHash) {
-            return jsonError("Incorrect Parish Submission PIN.", 403);
+          const isMatch = await verifyParishPin(submittedPin, eligibility.pinHash);
+          if (!isMatch) {
+            const { lockedUntilIso } = await recordFailedPinAttempt(
+              adminClient,
+              user.id,
+              user.email,
+              eligibility.pinFailedAttempts
+            );
+            return jsonError(
+              lockedUntilIso
+                ? "Too many incorrect PIN attempts. Access temporarily locked."
+                : "Incorrect Parish Submission PIN.",
+              lockedUntilIso ? 429 : 403
+            );
           }
-          // Cache PIN verification for this user until Trustees rotate the PIN
+          // Cache PIN verification and reset failed counter
           await adminClient.from("reimbursement_submitters").upsert({
             email: user.email.trim().toLowerCase(),
             user_id: user.id,
             full_name: cleanText(form.get("fullName"), 120) || null,
             pin_verified_at: new Date().toISOString(),
+            pin_failed_attempts: 0,
+            pin_locked_until: null,
             updated_at: new Date().toISOString(),
           });
         }
@@ -493,17 +623,36 @@ Deno.serve(async (req: Request) => {
       if (eligibility.isBlocked) {
         return jsonError("This account is blocked from submitting reimbursements.", 403);
       }
+      if (eligibility.isPinLocked) {
+        return jsonError(
+          "Too many incorrect PIN attempts. Please wait before trying again or contact a Parish Trustee.",
+          429
+        );
+      }
       if (!eligibility.hasPinConfigured) {
         return jsonError("Trustees have not configured a Parish Submission PIN yet.", 400);
       }
-      const candidateHash = await hashParishPin(submittedPin);
-      if (candidateHash !== eligibility.pinHash) {
-        return jsonError("Incorrect Parish Submission PIN.", 403);
+      const isMatch = await verifyParishPin(submittedPin, eligibility.pinHash);
+      if (!isMatch) {
+        const { lockedUntilIso } = await recordFailedPinAttempt(
+          adminClient,
+          user.id,
+          user.email,
+          eligibility.pinFailedAttempts
+        );
+        return jsonError(
+          lockedUntilIso
+            ? "Too many incorrect PIN attempts. Access temporarily locked."
+            : "Incorrect Parish Submission PIN.",
+          lockedUntilIso ? 429 : 403
+        );
       }
       await adminClient.from("reimbursement_submitters").upsert({
         email: user.email.trim().toLowerCase(),
         user_id: user.id,
         pin_verified_at: new Date().toISOString(),
+        pin_failed_attempts: 0,
+        pin_locked_until: null,
         updated_at: new Date().toISOString(),
       });
       return jsonOk({ verified: true });
@@ -688,8 +837,8 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       };
       if (newPin.length > 0) {
-        if (newPin.length < 4) {
-          return jsonError("Parish Submission PIN must be at least 4 characters.", 400);
+        if (newPin.length < 6) {
+          return jsonError("Parish Submission PIN must be at least 6 characters.", 400);
         }
         patch.pin_hash = await hashParishPin(newPin);
       }

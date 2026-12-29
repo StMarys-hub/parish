@@ -166,24 +166,56 @@ export function AdminSchedulesEditor({ items, isSandbox, onUpdated }: AdminSched
               />
             </div>
 
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => handleDelete(row.id)}
-                disabled={savingId === row.id}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Delete
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSave(row)}
-                disabled={savingId === row.id}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A5F] px-3 py-1 text-xs font-semibold text-white hover:bg-[#152943]"
-              >
-                <Save className="h-3.5 w-3.5" />
-                {savingId === row.id ? 'Saving...' : 'Save'}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={row.notes ?? ''}
+                  onChange={(e) =>
+                    setRows((prev) =>
+                      prev.map((r, i) => (i === idx ? { ...r, notes: e.target.value } : r))
+                    )
+                  }
+                  placeholder="Optional note (e.g. English / Visiting Priest)"
+                  className="w-56 rounded-lg border border-[#E7E2DA] px-2.5 py-1 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRows((prev) =>
+                      prev.map((r, i) => {
+                        if (i !== idx) return r;
+                        const tag = 'English / Visiting Priest';
+                        const existing = (r.notes ?? '').trim();
+                        if (existing.toLowerCase().includes(tag.toLowerCase())) return r;
+                        return { ...r, notes: existing ? `${existing} • ${tag}` : tag };
+                      })
+                    )
+                  }
+                  className="rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-1 text-[11px] font-semibold text-[#1E3A5F] hover:bg-slate-100"
+                >
+                  + English / Visiting Priest
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDelete(row.id)}
+                  disabled={savingId === row.id}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSave(row)}
+                  disabled={savingId === row.id}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A5F] px-3 py-1 text-xs font-semibold text-white hover:bg-[#152943]"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingId === row.id ? 'Saving...' : 'Save'}
+                </button>
+              </div>
             </div>
           </div>
         ))}

@@ -77,13 +77,8 @@ async function readAuthHeader(): Promise<string | null> {
 }
 
 // ============================================================================
-// 1. STANDALONE VICAR / SPECIAL NOTICES (special_notices + graceful fallback)
+// 1. STANDALONE VICAR / SPECIAL NOTICES (special_notices)
 // ============================================================================
-function isMissingSpecialNoticesTable(err: { message?: string; code?: string } | null): boolean {
-  if (!err) return false;
-  const msg = `${err.code ?? ''} ${err.message ?? ''}`.toLowerCase();
-  return msg.includes('special_notices') && (msg.includes('does not exist') || msg.includes('pgrst205') || msg.includes('42p01'));
-}
 
 function mapNoticeRow(raw: Record<string, unknown>): SpecialAnnouncement {
   const isNewSchema = 'structured_blocks' in raw || 'category_badge' in raw;
@@ -185,21 +180,7 @@ export async function fetchPublishedSpecialAnnouncements(): Promise<SpecialAnnou
       return rows;
     }
 
-    if (!isMissingSpecialNoticesTable(primary.error)) {
-      throw primary.error;
-    }
-
-    const legacy = await supabase
-      .from('special_announcements')
-      .select('*')
-      .eq('status', 'published')
-      .order('is_pinned', { ascending: false })
-      .order('published_at', { ascending: false })
-      .limit(15);
-    if (legacy.error) throw legacy.error;
-    const rows = (legacy.data ?? []).map((r) => mapNoticeRow(r as Record<string, unknown>));
-    writeCache(SPECIAL_CACHE_KEY, rows);
-    return rows;
+    throw primary.error;
   } catch {
     return readCache<SpecialAnnouncement[]>(SPECIAL_CACHE_KEY, []);
   }
@@ -215,16 +196,6 @@ export async function fetchAllSpecialAnnouncementsForAdmin(): Promise<SpecialAnn
 
   if (!primary.error) {
     return (primary.data ?? []).map((r) => mapNoticeRow(r as Record<string, unknown>));
-  }
-
-  if (isMissingSpecialNoticesTable(primary.error)) {
-    const legacy = await supabase
-      .from('special_announcements')
-      .select('*')
-      .order('published_at', { ascending: false })
-      .limit(50);
-    if (legacy.error) throw new Error(legacy.error.message);
-    return (legacy.data ?? []).map((r) => mapNoticeRow(r as Record<string, unknown>));
   }
 
   throw new Error(primary.error.message);
@@ -303,38 +274,7 @@ export async function upsertSpecialAnnouncement(
     }
   }
 
-  if (!isMissingSpecialNoticesTable(primaryRes.error)) {
-    throw new Error(primaryRes.error?.message ?? 'Failed to save Special Notice');
-  }
-
-  // Fallback to legacy table only when migration 007 hasn't run yet
-  const legacyRow = {
-    title: modernRow.title,
-    description: sanitizePlainText(payload.description),
-    event_date_label: payload.event_date_label ? sanitizePlainText(payload.event_date_label) : null,
-    location_label: payload.location_label ? sanitizePlainText(payload.location_label) : null,
-    maps_url: payload.maps_url ? sanitizeActionUrl(payload.maps_url) : null,
-    web_url: payload.web_url ? sanitizeActionUrl(payload.web_url) : null,
-    web_link_label: payload.web_link_label ? sanitizePlainText(payload.web_link_label) : null,
-    flyer_url: modernRow.flyer_url,
-    flyer_storage_path: modernRow.flyer_storage_path,
-    flyer_mime_type: modernRow.flyer_mime_type,
-    is_pinned: modernRow.is_pinned,
-    status: modernRow.status,
-    published_at: modernRow.published_at,
-    updated_by: userId,
-    updated_at: nowIso,
-  };
-
-  const legacyQuery = payload.id
-    ? supabase.from('special_announcements').update(legacyRow).eq('id', payload.id)
-    : supabase.from('special_announcements').insert(legacyRow);
-
-  const legacyRes = await legacyQuery.select().single();
-  if (legacyRes.error || !legacyRes.data) {
-    throw new Error(legacyRes.error?.message ?? 'Failed to save Special Notice');
-  }
-  return mapNoticeRow(legacyRes.data as Record<string, unknown>);
+  throw new Error(primaryRes.error?.message ?? 'Failed to save Special Notice');
 }
 
 export async function setSpecialAnnouncementStatus(
@@ -347,27 +287,14 @@ export async function setSpecialAnnouncementStatus(
     .from('special_notices')
     .update({ status, updated_at: new Date().toISOString() })
     .eq('id', id);
-  if (!primary.error) return;
-  if (!isMissingSpecialNoticesTable(primary.error)) {
-    throw new Error(primary.error.message);
-  }
-  const legacy = await supabase
-    .from('special_announcements')
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq('id', id);
-  if (legacy.error) throw new Error(legacy.error.message);
+  if (primary.error) throw new Error(primary.error.message);
 }
 
 export async function deleteSpecialAnnouncement(id: string): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured');
   await requireFreshUserId();
   const primary = await supabase.from('special_notices').delete().eq('id', id);
-  if (!primary.error) return;
-  if (!isMissingSpecialNoticesTable(primary.error)) {
-    throw new Error(primary.error.message);
-  }
-  const legacy = await supabase.from('special_announcements').delete().eq('id', id);
-  if (legacy.error) throw new Error(legacy.error.message);
+  if (primary.error) throw new Error(primary.error.message);
 }
 
 export async function uploadSpecialFlyer(

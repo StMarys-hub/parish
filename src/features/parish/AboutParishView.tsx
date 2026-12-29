@@ -46,14 +46,7 @@ interface AboutParishViewProps {
 const PARISH_ON_NET_URL = 'https://stthomas.parishon.net/charlotte/site/login';
 const OFFICIAL_YOUTUBE_URL = 'https://www.youtube.com/channel/UCbtWOIgoDaKHZ-8D0p860Pg';
 const OFFICIAL_FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=100009197673005';
-const OFFICIAL_LITURGICAL_BOOKS_URL =
-  'https://stmarysyroclt.org/website%20pages/liturgy/liturgical-books.html';
-const OFFICIAL_SACRAMENTS_URL =
-  'https://stmarysyroclt.org/website%20pages/liturgy/sacraments.html';
-const OFFICIAL_MINISTRIES_URL =
-  'https://stmarysyroclt.org/website%20pages/ministries.html';
-const OFFICIAL_HISTORY_URL =
-  'https://stmarysyroclt.org/website%20pages/about/parish-history.html';
+const DEFAULT_WEBSITE_BASE = 'https://stmarysyroclt.org';
 
 export function AboutParishView({
   info,
@@ -72,6 +65,11 @@ export function AboutParishView({
 
   const safeMapsUrl = sanitizeActionUrl(info.maps_url);
   const safeWebsiteUrl = sanitizeActionUrl(info.website_url);
+  const websiteBase = (safeWebsiteUrl || DEFAULT_WEBSITE_BASE).replace(/\/+$/, '');
+  const officialLiturgicalBooksUrl = `${websiteBase}/liturgy#books`;
+  const officialSacramentsUrl = `${websiteBase}/worship#sacraments`;
+  const officialMinistriesUrl = `${websiteBase}/ministries`;
+  const officialHistoryUrl = `${websiteBase}/about#history`;
   const safeEmailUrl = sanitizeActionUrl(`mailto:${info.email}`, true);
   const telHref = `tel:${info.phone.replace(/[^+\d]/g, '')}`;
 
@@ -203,46 +201,42 @@ export function AboutParishView({
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setWebViewer({ title: 'Liturgical Books', url: OFFICIAL_LITURGICAL_BOOKS_URL })
-                }
+              <a
+                href={officialLiturgicalBooksUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-xl border border-parish-border bg-parish-canvas/75 px-3 py-2 text-left text-xs font-semibold text-parish-navy hover:bg-parish-canvas"
               >
                 <BookOpen className="h-3.5 w-3.5 shrink-0 text-parish-gold" />
                 <span className="truncate">Liturgical Books</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setWebViewer({ title: 'Sacraments', url: OFFICIAL_SACRAMENTS_URL })
-                }
+              </a>
+              <a
+                href={officialSacramentsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-xl border border-parish-border bg-parish-canvas/75 px-3 py-2 text-left text-xs font-semibold text-parish-navy hover:bg-parish-canvas"
               >
                 <Landmark className="h-3.5 w-3.5 shrink-0 text-parish-gold" />
                 <span className="truncate">Sacraments</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setWebViewer({ title: 'Parish Ministries', url: OFFICIAL_MINISTRIES_URL })
-                }
+              </a>
+              <a
+                href={officialMinistriesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-xl border border-parish-border bg-parish-canvas/75 px-3 py-2 text-left text-xs font-semibold text-parish-navy hover:bg-parish-canvas"
               >
                 <Users className="h-3.5 w-3.5 shrink-0 text-parish-gold" />
                 <span className="truncate">Ministries</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setWebViewer({ title: 'Parish History', url: OFFICIAL_HISTORY_URL })
-                }
+              </a>
+              <a
+                href={officialHistoryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-xl border border-parish-border bg-parish-canvas/75 px-3 py-2 text-left text-xs font-semibold text-parish-navy hover:bg-parish-canvas"
               >
                 <Info className="h-3.5 w-3.5 shrink-0 text-parish-gold" />
                 <span className="truncate">Parish History</span>
-              </button>
+              </a>
               <a
                 href={OFFICIAL_YOUTUBE_URL}
                 target="_blank"
@@ -315,16 +309,16 @@ export function AboutParishView({
               </p>
             )}
             {safeWebsiteUrl && (
-              <button
-                type="button"
-                onClick={() =>
-                  setWebViewer({ title: info.parish_name, url: safeWebsiteUrl })
-                }
+              <a
+                href={safeWebsiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-parish-navy underline hover:opacity-80"
               >
                 <Globe className="h-3.5 w-3.5" />
                 Visit Official Website ({info.website_url})
-              </button>
+                <ExternalLink className="h-3 w-3 opacity-80" />
+              </a>
             )}
           </section>
         </div>
