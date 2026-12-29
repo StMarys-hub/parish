@@ -44,19 +44,6 @@
     return true;
   }
 
-  function formatUntilLabel(iso) {
-    try {
-      return new Date(iso).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-    } catch {
-      return '';
-    }
-  }
-
   async function fetchActiveNotices() {
     if (!CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey) return [];
     const base = CONFIG.supabaseUrl.replace(/\/+$/, '');
@@ -291,13 +278,6 @@
     catBadge.className = 'parish-spotlight-badge primary';
     catBadge.textContent = featured.category_badge || 'Special Notice';
     badgeRow.appendChild(catBadge);
-
-    if (featured.website_expires_at) {
-      const expBadge = document.createElement('span');
-      expBadge.className = 'parish-spotlight-badge subtle';
-      expBadge.textContent = `Active until ${formatUntilLabel(featured.website_expires_at)}`;
-      badgeRow.appendChild(expBadge);
-    }
 
     const h2 = document.createElement('h2');
     h2.textContent = featured.title || 'Special Parish Notice';
