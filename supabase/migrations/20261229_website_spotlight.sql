@@ -13,30 +13,50 @@ ALTER TABLE public.special_notices
   ADD COLUMN IF NOT EXISTS website_starts_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS website_expires_at TIMESTAMPTZ;
 
+-- Backfill any notices published before this migration ran (stored in structured_blocks.websiteSpotlight)
+UPDATE public.special_notices
+SET
+  show_on_website = TRUE,
+  website_display_mode = CASE
+    WHEN structured_blocks->'websiteSpotlight'->>'displayMode' IN ('ticker_only', 'poster_spotlight', 'banner_and_poster')
+      THEN structured_blocks->'websiteSpotlight'->>'displayMode'
+    ELSE 'banner_and_poster'
+  END,
+  website_ticker_text = NULLIF(BTRIM(structured_blocks->'websiteSpotlight'->>'tickerText'), ''),
+  website_starts_at = NULLIF(structured_blocks->'websiteSpotlight'->>'startsAt', '')::timestamptz,
+  website_expires_at = NULLIF(structured_blocks->'websiteSpotlight'->>'expiresAt', '')::timestamptz
+WHERE show_on_website = FALSE
+  AND COALESCE((structured_blocks->'websiteSpotlight'->>'enabled')::boolean, FALSE) = TRUE;
+
 CREATE INDEX IF NOT EXISTS idx_special_notices_website_active
   ON public.special_notices (show_on_website, website_expires_at DESC)
   WHERE status = 'published' AND show_on_website = TRUE;
 
 -- Least-privilege public read-only view consumed by https://stmarysyroclt.org/
 -- Enforces server-side expiry using Postgres `now()` so expired posters/tickers
--- disappear immediately regardless of visitor device clock or browser cache.
-CREATE OR REPLACE VIEW public.public_website_notices AS
+-- disappear immediately on reload regardless of visitor device clock.
+CREATE OR REPLACE VIEW public.public_website_notices
+WITH (security_invoker = true) AS
 SELECT
   id,
   title,
   category_badge,
   summary_preview,
-  description,
-  event_date_label,
-  location_label,
-  maps_url,
-  web_url,
-  web_link_label,
+  COALESCE(NULLIF(BTRIM(raw_message), ''), summary_preview) AS description,
+  NULLIF(BTRIM(structured_blocks->>'eventDateLabel'), '') AS event_date_label,
+  NULLIF(BTRIM(structured_blocks->>'locationLabel'), '') AS location_label,
   flyer_url,
   flyer_mime_type,
   is_pinned,
   website_display_mode,
-  COALESCE(NULLIF(BTRIM(website_ticker_text), ''), summary_preview, title) AS ticker_text,
+  COALESCE(
+    NULLIF(BTRIM(website_ticker_text), ''),
+    CASE
+      WHEN NULLIF(BTRIM(structured_blocks->>'eventDateLabel'), '') IS NOT NULL
+        THEN title || ' — ' || BTRIM(structured_blocks->>'eventDateLabel')
+      ELSE COALESCE(NULLIF(BTRIM(summary_preview), ''), title)
+    END
+  ) AS ticker_text,
   website_starts_at,
   website_expires_at,
   published_at
